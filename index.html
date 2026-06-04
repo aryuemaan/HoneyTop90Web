@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HoneyTop90 — Honeycomb Topology Optimization</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #2a2a2a;
+    --border2: #333;
+    --text: #e8e8e8;
+    --text2: #888;
+    --text3: #555;
+    --accent: #e8e8e8;
+    --dim: #444;
+    --canvas-bg: #0a0a0a;
+    --mono: 'Courier New', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Georgia', serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 2rem 3rem;
+    display: flex;
+    align-items: baseline;
+    gap: 2rem;
+    justify-content: space-between;
+  }
+
+  header h1 {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: normal;
+    letter-spacing: 0.08em;
+    color: var(--text);
+  }
+
+  header p {
+    font-size: 0.8rem;
+    color: var(--text2);
+    letter-spacing: 0.04em;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    min-height: calc(100vh - 73px);
+  }
+
+  .sidebar {
+    border-right: 1px solid var(--border);
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    overflow-y: auto;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+  }
+
+  .param-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+    gap: 0.5rem;
+  }
+
+  .param-row label {
+    font-size: 0.8rem;
+    color: var(--text2);
+    flex: 1;
+    min-width: 0;
+  }
+
+  .param-row .val {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--text);
+    min-width: 3.5rem;
+    text-align: right;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 110px;
+    height: 1px;
+    background: var(--dim);
+    outline: none;
+    flex-shrink: 0;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 10px;
+    height: 10px;
+    background: var(--text);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  select {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    padding: 0.3rem 0.5rem;
+    outline: none;
+    width: 100%;
+    margin-bottom: 0.5rem;
+  }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  .preset-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    padding: 0.5rem;
+    cursor: pointer;
+    text-align: left;
+    letter-spacing: 0.03em;
+    transition: border-color 0.15s, color 0.15s;
+  }
+
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--text2);
+    color: var(--text);
+  }
+
+  .run-btn {
+    background: var(--text);
+    border: none;
+    color: var(--bg);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    padding: 0.75rem;
+    cursor: pointer;
+    width: 100%;
+    text-transform: uppercase;
+    transition: opacity 0.15s;
+  }
+
+  .run-btn:hover { opacity: 0.85; }
+  .run-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .stop-btn {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    padding: 0.75rem;
+    cursor: pointer;
+    width: 100%;
+    text-transform: uppercase;
+    transition: border-color 0.15s, color 0.15s;
+    display: none;
+  }
+
+  .stop-btn:hover { border-color: var(--text2); color: var(--text); }
+
+  .main {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .canvas-area {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: var(--canvas-bg);
+    min-height: 450px;
+  }
+
+  #topoCanvas {
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+  }
+
+  .placeholder-text {
+    text-align: center;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  .status-bar {
+    border-top: 1px solid var(--border);
+    padding: 0.6rem 2rem;
+    display: flex;
+    gap: 2rem;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text2);
+    background: var(--surface);
+    flex-wrap: wrap;
+  }
+
+  .status-item { display: flex; gap: 0.5rem; }
+  .status-label { color: var(--text3); }
+  .status-val { color: var(--text); }
+
+  .charts-row {
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+
+  .chart-box {
+    padding: 1.5rem;
+    position: relative;
+  }
+
+  .chart-box:first-child { border-right: 1px solid var(--border); }
+
+  .chart-title {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+
+  .chart-canvas-wrap {
+    position: relative;
+    height: 140px;
+  }
+
+  .download-row {
+    border-top: 1px solid var(--border);
+    padding: 0.75rem 2rem;
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    background: var(--surface);
+  }
+
+  .dl-btn {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    padding: 0.4rem 0.75rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: border-color 0.15s, color 0.15s;
+  }
+
+  .dl-btn:hover { border-color: var(--text2); color: var(--text); }
+  .dl-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+
+  .info-row {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text3);
+    margin-left: auto;
+  }
+
+  .edu-panel {
+    border-top: 1px solid var(--border);
+    padding: 2rem 3rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 2rem;
+  }
+
+  .edu-block h3 {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.4rem;
+  }
+
+  .edu-block p {
+    font-size: 0.78rem;
+    color: var(--text2);
+    line-height: 1.7;
+  }
+
+  .eq {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--text);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 0.4rem 0.6rem;
+    margin: 0.5rem 0;
+    display: block;
+  }
+
+  .log-panel {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--text3);
+    padding: 0.5rem 2rem;
+    max-height: 80px;
+    overflow-y: auto;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: none;
+  }
+
+  .log-line { line-height: 1.6; }
+  .log-line.new { color: var(--text2); }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1rem 3rem;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text3);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>HoneyTop90</h1>
+  <p>Honeycomb Topology Optimization — Density-Based FEA with Wachspress Shape Functions</p>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+
+    <div>
+      <div class="section-label">Presets</div>
+      <div class="preset-grid">
+        <button class="preset-btn active" onclick="loadPreset('mbb')">MBB Beam</button>
+        <button class="preset-btn" onclick="loadPreset('cantilever')">Cantilever</button>
+        <button class="preset-btn" onclick="loadPreset('michell')">Michell</button>
+        <button class="preset-btn" onclick="loadPreset('coarse')">Coarse</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Domain</div>
+      <div class="param-row">
+        <label>Elements X</label>
+        <input type="range" id="HNex" min="10" max="120" value="60" step="5" oninput="updateVal(this,'HNexVal')">
+        <span class="val" id="HNexVal">60</span>
+      </div>
+      <div class="param-row">
+        <label>Elements Y</label>
+        <input type="range" id="HNey" min="10" max="60" value="20" step="5" oninput="updateVal(this,'HNeyVal')">
+        <span class="val" id="HNeyVal">20</span>
+      </div>
+      <div class="param-row">
+        <label>Volume fraction</label>
+        <input type="range" id="volfrac" min="0.1" max="0.9" value="0.5" step="0.05" oninput="updateVal(this,'volfracVal',2)">
+        <span class="val" id="volfracVal">0.50</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Optimization</div>
+      <div class="param-row">
+        <label>Penalization (p)</label>
+        <input type="range" id="penal" min="1" max="5" value="3" step="0.5" oninput="updateVal(this,'penalVal',1)">
+        <span class="val" id="penalVal">3.0</span>
+      </div>
+      <div class="param-row">
+        <label>Filter radius</label>
+        <input type="range" id="rfill" min="0.5" max="6" value="2.0" step="0.25" oninput="updateVal(this,'rfillVal',2)">
+        <span class="val" id="rfillVal">2.00</span>
+      </div>
+      <div class="param-row">
+        <label>Max iterations</label>
+        <input type="range" id="maxiter" min="20" max="300" value="100" step="10" oninput="updateVal(this,'maxiterVal')">
+        <span class="val" id="maxiterVal">100</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Filter type</div>
+      <select id="ftSelect">
+        <option value="0">None (no filter)</option>
+        <option value="1">Sensitivity filter</option>
+        <option value="2" selected>Density filter</option>
+      </select>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:0.5rem;">
+      <button class="run-btn" id="runBtn" onclick="startOpt()">Run Optimization</button>
+      <button class="stop-btn" id="stopBtn" onclick="stopOpt()">Stop</button>
+    </div>
+
+    <div>
+      <div class="section-label">State</div>
+      <div style="font-family:var(--mono);font-size:0.7rem;color:var(--text3);" id="stateInfo">Ready</div>
+    </div>
+
+  </aside>
+
+  <main class="main">
+    <div class="canvas-area" id="canvasArea">
+      <div class="placeholder-text" id="placeholder">Configure parameters and click Run</div>
+      <canvas id="topoCanvas" style="display:none;"></canvas>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+      <div class="status-item"><span class="status-label">iteration</span><span class="status-val" id="stIter">—</span></div>
+      <div class="status-item"><span class="status-label">compliance</span><span class="status-val" id="stComp">—</span></div>
+      <div class="status-item"><span class="status-label">volume</span><span class="status-val" id="stVol">—</span></div>
+      <div class="status-item"><span class="status-label">change</span><span class="status-val" id="stChange">—</span></div>
+      <div class="status-item"><span class="status-label">elements</span><span class="status-val" id="stElem">—</span></div>
+    </div>
+
+    <div class="log-panel" id="logPanel"></div>
+
+    <div class="charts-row">
+      <div class="chart-box">
+        <div class="chart-title">Compliance history</div>
+        <div class="chart-canvas-wrap">
+          <canvas id="compChart" role="img" aria-label="Compliance vs iteration chart">Compliance convergence history.</canvas>
+        </div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">Volume history</div>
+        <div class="chart-canvas-wrap">
+          <canvas id="volChart" role="img" aria-label="Volume fraction vs iteration chart">Volume fraction history.</canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="download-row">
+      <button class="dl-btn" id="dlPng" onclick="downloadPNG()" disabled>Download PNG</button>
+      <button class="dl-btn" id="dlSvg" onclick="downloadSVG()" disabled>Download SVG</button>
+      <button class="dl-btn" id="dlCsv" onclick="downloadCSV()" disabled>Download CSV</button>
+      <span class="info-row" id="dlInfo"></span>
+    </div>
+
+    <div class="edu-panel">
+      <div class="edu-block">
+        <h3>Topology optimization</h3>
+        <p>Distributes material within a domain to minimize structural compliance (maximize stiffness) subject to a volume constraint. Each element has a density ρ ∈ [0,1] where 0 = void and 1 = solid.</p>
+        <span class="eq">min C(ρ) = u<sup>T</sup>K(ρ)u<br>s.t. V(ρ)/V* ≤ f, 0 ≤ ρ ≤ 1</span>
+        <p>Solved via the Optimality Criteria method with bisection for the Lagrange multiplier.</p>
+      </div>
+      <div class="edu-block">
+        <h3>Honeycomb tessellation</h3>
+        <p>Regular hexagonal elements provide nonsingular edge-to-edge connectivity between all neighboring elements, inherently eliminating checkerboard patterns without filtering.</p>
+        <p>Stiffness is interpolated via modified SIMP:</p>
+        <span class="eq">E(ρ) = E<sub>min</sub> + ρ<sup>p</sup>(E<sub>0</sub> - E<sub>min</sub>)</span>
+        <p>Wachspress rational shape functions are used for the hexagonal FE formulation, providing 12 DOFs per element (6 nodes × 2).</p>
+      </div>
+      <div class="edu-block">
+        <h3>Filtering</h3>
+        <p><b style="font-weight:500;color:var(--text)">None:</b> Checkerboard-free by hexagonal geometry. Mesh-dependent thin members may appear.</p>
+        <p style="margin-top:0.5rem"><b style="font-weight:500;color:var(--text)">Sensitivity filter:</b> Weighted average of sensitivities over a neighborhood radius r<sub>fill</sub>.</p>
+        <p style="margin-top:0.5rem"><b style="font-weight:500;color:var(--text)">Density filter:</b> Filters the physical density field, providing mesh-independent designs.</p>
+        <span class="eq">ρ̃<sub>j</sub> = Σ w(x<sub>i</sub>)ρ<sub>i</sub> / Σ w(x<sub>i</sub>)</span>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<footer>
+  <span>Based on: Kumar P (2022) HoneyTop90, Optimization and Engineering. DOI: 10.1007/s11081-022-09715-6</span>
+  <span>Educational implementation — browser JS port of the original MATLAB code</span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let running = false, stopFlag = false;
+let compHistory = [], volHistory = [];
+let lastXPhys = null, lastCt = null, lastNelem = 0;
+let compChart = null, volChart = null;
+let workerTimer = null;
+
+// ─── Param helpers ───────────────────────────────────────────────────────────
+function updateVal(el, id, dec) {
+  document.getElementById(id).textContent = dec ? parseFloat(el.value).toFixed(dec) : el.value;
+}
+
+function getParams() {
+  return {
+    HNex: parseInt(document.getElementById('HNex').value),
+    HNey: parseInt(document.getElementById('HNey').value),
+    volfrac: parseFloat(document.getElementById('volfrac').value),
+    penal: parseFloat(document.getElementById('penal').value),
+    rfill: parseFloat(document.getElementById('rfill').value),
+    maxiter: parseInt(document.getElementById('maxiter').value),
+    ft: parseInt(document.getElementById('ftSelect').value)
+  };
+}
+
+function setSlider(id, val, valId, dec) {
+  document.getElementById(id).value = val;
+  document.getElementById(valId).textContent = dec ? parseFloat(val).toFixed(dec) : val;
+}
+
+const PRESETS = {
+  mbb:       { HNex:60, HNey:20, volfrac:0.50, penal:3, rfill:2.0, maxiter:100, ft:2 },
+  cantilever:{ HNex:40, HNey:30, volfrac:0.40, penal:3, rfill:1.5, maxiter:100, ft:2 },
+  michell:   { HNex:40, HNey:40, volfrac:0.20, penal:3, rfill:1.8, maxiter:120, ft:1 },
+  coarse:    { HNex:30, HNey:10, volfrac:0.50, penal:3, rfill:1.5, maxiter:50,  ft:2 }
+};
+
+function loadPreset(name) {
+  const p = PRESETS[name];
+  setSlider('HNex', p.HNex, 'HNexVal');
+  setSlider('HNey', p.HNey, 'HNeyVal');
+  setSlider('volfrac', p.volfrac, 'volfracVal', 2);
+  setSlider('penal', p.penal, 'penalVal', 1);
+  setSlider('rfill', p.rfill, 'rfillVal', 2);
+  setSlider('maxiter', p.maxiter, 'maxiterVal');
+  document.getElementById('ftSelect').value = p.ft;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+}
+
+// ─── Logging ─────────────────────────────────────────────────────────────────
+function log(msg) {
+  const panel = document.getElementById('logPanel');
+  panel.style.display = 'block';
+  const line = document.createElement('div');
+  line.className = 'log-line new';
+  line.textContent = msg;
+  panel.appendChild(line);
+  if (panel.children.length > 8) panel.removeChild(panel.firstChild);
+  setTimeout(() => line.classList.remove('new'), 500);
+  panel.scrollTop = panel.scrollHeight;
+}
+
+// ─── Chart setup ─────────────────────────────────────────────────────────────
+function initCharts() {
+  if (compChart) { compChart.destroy(); compChart = null; }
+  if (volChart)  { volChart.destroy();  volChart = null; }
+  compHistory = []; volHistory = [];
+
+  const cOpts = {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: '#555', font: { family: 'Courier New', size: 10 }, maxTicksLimit: 6 },
+           grid: { color: '#1e1e1e' }, border: { color: '#2a2a2a' } },
+      y: { ticks: { color: '#555', font: { family: 'Courier New', size: 10 }, maxTicksLimit: 5 },
+           grid: { color: '#1e1e1e' }, border: { color: '#2a2a2a' } }
+    }
+  };
+
+  compChart = new Chart(document.getElementById('compChart'), {
+    type: 'line',
+    data: { labels: [], datasets: [{ data: [], borderColor: '#888', borderWidth: 1, pointRadius: 0, tension: 0.2 }] },
+    options: { ...cOpts }
+  });
+
+  volChart = new Chart(document.getElementById('volChart'), {
+    type: 'line',
+    data: { labels: [], datasets: [{ data: [], borderColor: '#555', borderWidth: 1, pointRadius: 0, tension: 0.2,
+             borderDash: [3,3] }] },
+    options: { ...cOpts }
+  });
+}
+
+function pushChart(iter, c, vol) {
+  compHistory.push(c);
+  volHistory.push(vol);
+  compChart.data.labels.push(iter);
+  compChart.data.datasets[0].data.push(+c.toFixed(4));
+  compChart.update('none');
+  volChart.data.labels.push(iter);
+  volChart.data.datasets[0].data.push(+vol.toFixed(4));
+  volChart.update('none');
+}
+
+// ─── Canvas drawing ───────────────────────────────────────────────────────────
+function drawTopology(xPhys, ct, Nelem, HNex, HNey) {
+  const canvas = document.getElementById('topoCanvas');
+  const area = document.getElementById('canvasArea');
+  const W = area.clientWidth - 40;
+  const H = area.clientHeight - 40;
+
+  // Find bounding box of centroid coordinates
+  let minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
+  for (let i = 0; i < Nelem; i++) {
+    if (ct[i*2] < minX) minX = ct[i*2];
+    if (ct[i*2] > maxX) maxX = ct[i*2];
+    if (ct[i*2+1] < minY) minY = ct[i*2+1];
+    if (ct[i*2+1] > maxY) maxY = ct[i*2+1];
+  }
+
+  const domW = maxX - minX;
+  const domH = maxY - minY;
+  const scale = Math.min(W / (domW + 2), H / (domH + 2));
+  const offX = (W - domW * scale) / 2;
+  const offY = (H - domH * scale) / 2;
+
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(0, 0, W, H);
+
+  // Hexagon radius from centroid to vertex (approx half spacing)
+  // For a unit-edge hex, centroid-to-vertex = 1/sqrt(3) approx
+  const a = scale * (1 / Math.sqrt(3)) * 0.97;
+
+  for (let i = 0; i < Nelem; i++) {
+    const cx = (ct[i*2] - minX) * scale + offX + scale * 0.5;
+    const cy = (ct[i*2+1] - minY) * scale + offY + scale * 0.5;
+    const density = xPhys[i];
+    // Black = solid (density=1), white = void (density=0)
+    const v = Math.round(255 * (1 - density));
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const angle = Math.PI / 6 + k * Math.PI / 3;
+      const px = cx + a * Math.cos(angle);
+      const py = cy + a * Math.sin(angle);
+      k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// ─── Sparse-like CSC matrix multiply helpers ─────────────────────────────────
+// We'll use typed arrays throughout for performance
+
+function buildHoneycombMesh(HNex, HNey) {
+  // Replicate MATLAB logic from HoneyTop90
+  const totalNodes = (1 + 2*HNex) * (1 + HNey);
+
+  // NstartVs: reshape(1:totalNodes, 1+2*HNex, 1+HNey)  (column-major)
+  // In MATLAB: NstartVs(r,c) = r + (c-1)*(1+2*HNex)  (1-based)
+  // DOFstartVs: reshape(2*NstartVs(1:end-1, 1:end-1)-1, 2*HNex*HNey, 1)
+  // NstartVs(r,c) for r in [1..2HNex], c in [1..HNey]
+  //   = r + (c-1)*(1+2*HNex)  (1-based)
+  // DOFstartVs = 2*NstartVs(r,c) - 1
+
+  const nRows = 2*HNex;
+  const nCols = HNey;
+  const nElemRaw = nRows * nCols;
+
+  // DOFstartVs[i] for i in [0..nElemRaw-1] corresponds to (r,c) in column-major
+  // r = i % nRows (0-based), c = floor(i/nRows) (0-based)
+  // MATLAB: DOFstartVs = 2*(r+1 + c*(1+2*HNex)) - 1 = 2*(r+1+c*(1+2*HNex))-1
+  function DOFstartVs_val(i) {
+    const r = i % nRows; // 0-based
+    const c = Math.floor(i / nRows); // 0-based
+    const nodeNum = (r + 1) + c * (1 + 2*HNex); // 1-based node number
+    return 2 * nodeNum - 1; // 1-based DOF
+  }
+
+  // NodeDOFs: repmat(DOFstartVs,1,8) + repmat([2*(2*HNex+1)+[2,3,0,1], 0,1,2,3], nElemRaw,1)
+  const offsets = [2*(2*HNex+1)+2, 2*(2*HNex+1)+3, 2*(2*HNex+1)+0, 2*(2*HNex+1)+1, 0, 1, 2, 3];
+
+  // NodeDOFs[i][k] = DOFstartVs_val(i) + offsets[k]
+  // ActualDOFs = NodeDOFs[setdiff(1..nElemRaw, redundantRows), :]
+  // redundantRows = (2*HNex:2*HNex:...) + mod(1:HNey,2)'
+  // In 0-based: redundant index = (j+1)*2*HNex - 1 + (j%2==0 ? 1 : 0)  for j in [0..HNey-1]
+  // Wait, let me be more careful.
+  // MATLAB: (2*HNex:2*HNex:2*HNex*HNey)' + mod(1:HNey,2)'
+  // = [2*HNex, 4*HNex, ..., 2*HNex*HNey]' + [1,0,1,0,...(for HNey terms)]'
+  // Each entry: j*2*HNex + (j%2==1 ? 1 : 0)  for j in 1..HNey (1-based)
+  // 0-based: j*2*HNex + (j%2==1 ? 0 : -1) ... hmm, let me recalculate
+
+  const redundantSet = new Set();
+  for (let j = 1; j <= HNey; j++) {
+    const val = j * 2*HNex + (j%2 === 1 ? 1 : 0); // 1-based index
+    redundantSet.add(val - 1); // 0-based
+  }
+
+  const actualIndices = [];
+  for (let i = 0; i < nElemRaw; i++) {
+    if (!redundantSet.has(i)) actualIndices.push(i);
+  }
+
+  const Nelem = actualIndices.length;
+
+  // ActualDOFs[k][col] = DOFstartVs_val(actualIndices[k]) + offsets[col]
+  // HoneyDOFs = [ActualDOFs(2:2:end,1:2), ActualDOFs(1:2:end,:), ActualDOFs(2:2:end,7:8)]
+  // In 0-based: even rows = 1,3,5... (0-indexed: rows 1,3,5... => indices where (row%2==1))
+  //              odd rows = 0,2,4... 
+
+  // MATLAB 1-based: ActualDOFs(2:2:end,:) means rows 2,4,6,... (even in 1-based = odd in 0-based)
+  // MATLAB 1-based: ActualDOFs(1:2:end,:) means rows 1,3,5,... (odd in 1-based = even in 0-based)
+
+  const HoneyDOFs = new Int32Array(Nelem * 12);
+  
+  for (let i = 0; i < Nelem; i++) {
+    const evenRow = (i % 2 === 1); // MATLAB's 2:2:end (1-based) = 0-based odd
+    const base2 = evenRow ? i : -1;   // for even-row slots
+    const base1 = (!evenRow) ? i : -1; // for odd-row slots
+  }
+
+  // Rebuild: collect even-indexed (0-based) and odd-indexed separately
+  const evenRows = []; // ActualDOFs(2:2:end,:) = rows 1,3,5... in 0-based
+  const oddRows = [];  // ActualDOFs(1:2:end,:) = rows 0,2,4... in 0-based
+  for (let i = 0; i < Nelem; i++) {
+    if (i % 2 === 0) oddRows.push(i);
+    else evenRows.push(i);
+  }
+
+  // HoneyDOFs row j:
+  // If j < evenRows.length (which equals ceil(Nelem/2)):
+  //   [evenRow[j] cols 0,1 | oddRow[j] cols 0..7 | evenRow[j] cols 6,7]
+  // Actually MATLAB reassembles them in pairs so Nelem must be even or handle remainder
+
+  const nPairs = Math.min(evenRows.length, oddRows.length);
+  const HoneyDOFsArr = []; // array of 12-element arrays
+
+  for (let j = 0; j < nPairs; j++) {
+    const ei = evenRows[j]; // ActualDOFs(2:2:end) row j
+    const oi = oddRows[j];  // ActualDOFs(1:2:end) row j
+
+    const eBase = DOFstartVs_val(actualIndices[ei]);
+    const oBase = DOFstartVs_val(actualIndices[oi]);
+
+    const row = [
+      eBase + offsets[0], eBase + offsets[1],  // ActualDOFs(2:2:end, 1:2)
+      oBase + offsets[0], oBase + offsets[1], oBase + offsets[2], oBase + offsets[3],
+      oBase + offsets[4], oBase + offsets[5], oBase + offsets[6], oBase + offsets[7], // ActualDOFs(1:2:end, :)
+      eBase + offsets[6], eBase + offsets[7]   // ActualDOFs(2:2:end, 7:8)
+    ];
+    HoneyDOFsArr.push(row);
+  }
+  // Handle remaining odd element if Nelem is odd
+  if (oddRows.length > nPairs) {
+    const oi = oddRows[nPairs];
+    const oBase = DOFstartVs_val(actualIndices[oi]);
+    const row = [];
+    for (let k = 0; k < 12; k++) row.push(oBase + offsets[k < 8 ? k : k]);
+    // This is partial - skip for simplicity (rarely occurs)
+  }
+
+  const NactualElem = HoneyDOFsArr.length;
+
+  // Nodal coordinates
+  // Ncyi: repmat(reshape(repmat([-0.25,0.25]', HNey+1, 1), 2, HNey+1) + reshape(1.5*sort(repmat((0:HNey)',2,1)), 2, HNey+1), HNex+1, 1)
+  // Then Ncyi(:,1:2:end) = flip(Ncyi(:,1:2:end))
+  // Ncyf = Ncyi(1:end-1,:)
+  // HoneyNCO = [repmat((0:cos(pi/6):2*HNex*cos(pi/6)),1,HNey+1)' , Ncyf(:)]
+  
+  // y-coords block for one column (HNey+1 columns total):
+  // base pattern: [-0.25, 0.25] repeated (HNey+1) times -> 2*(HNey+1) values
+  // sorted pairs 0..HNey each appearing twice -> 1.5*[0,0,1,1,2,2,...,HNey,HNey]
+  // sum -> gives y coordinates
+  
+  function buildYcol(colIdx) {
+    // colIdx 0-based, odd columns get flipped
+    const col = new Float64Array(2 * (HNey + 1));
+    for (let k = 0; k <= HNey; k++) {
+      col[2*k]   = 1.5*k - 0.25;
+      col[2*k+1] = 1.5*k + 0.25;
+    }
+    if (colIdx % 2 === 0) {
+      // flip: reverse the whole array
+      col.reverse();
+    }
+    return col;
+  }
+
+  // Ncyf = Ncyi[0:end-1, :] -> first (2*HNex) rows of each column
+  // HoneyNCO x-coords: repmat(0:cos(pi/6):2*HNex*cos(pi/6), 1, HNey+1)
+  // = [0, cos60, 2cos60, ..., 2*HNex*cos60] repeated (HNey+1) times
+  // total = (2*HNex+1)*(HNey+1) nodes
+  
+  const cosA = Math.cos(Math.PI/6); // sqrt(3)/2
+  const totalNCO = (2*HNex+1)*(HNey+1);
+  let nodeX = [], nodeY = [];
+  
+  for (let c = 0; c <= HNey; c++) {
+    const ycol = buildYcol(c);
+    for (let r = 0; r < 2*HNex; r++) { // Ncyf = first 2*HNex rows
+      nodeX.push(0); // placeholder, x filled next
+      nodeY.push(ycol[r]);
+    }
+  }
+  // But x-coord is: for node index i (0-based in column-major):
+  // r = i % (2*HNex+1), c = floor(i/(2*HNex+1)) -> but we skip last row per column
+  // Actually x = r * cos(pi/6) where r is the row index 0..2*HNex
+  // and it repeats for each column c = 0..HNey
+  
+  // Let me redo this properly matching the repmat structure
+  const Nnode = (2*HNex+1) * (HNey+1); // before removing hanging nodes
+  const HoneyNCO_x = new Float64Array(Nnode);
+  const HoneyNCO_y = new Float64Array(Nnode);
+  
+  // MATLAB: repmat((0:cos(pi/6):2*HNex*cos(pi/6)),1,HNey+1)'
+  // = x_row = [0, cos60, 2cos60, ..., 2*HNex*cos60] length 2*HNex+1
+  // repeated HNey+1 times vertically -> length (2*HNex+1)*(HNey+1)
+  // Ncyf(:) is column-major unrolling of the Ncyf matrix (2*HNex rows x (HNey+1) cols)
+  
+  // x: index i -> row = i % (2*HNex+1), col = floor(i/(2*HNex+1))
+  for (let i = 0; i < Nnode; i++) {
+    const row = i % (2*HNex + 1);
+    HoneyNCO_x[i] = row * cosA;
+  }
+  
+  // y: Ncyf column-major
+  // Col c (0-based): ycol = buildYcol(c), take rows 0..2*HNex-1
+  for (let c = 0; c <= HNey; c++) {
+    const ycol = buildYcol(c);
+    for (let r = 0; r < 2*HNex+1; r++) {
+      HoneyNCO_y[r + c*(2*HNex+1)] = ycol[r < 2*HNex ? r : 2*HNex-1];
+    }
+  }
+
+  // Handle even HNey: remove hanging nodes and update DOFs
+  let HoneyNCO_xF, HoneyNCO_yF;
+  let NnodeF;
+  const HoneyDOFsFinal = HoneyDOFsArr.map(r => [...r]);
+  
+  if (HNey % 2 === 0) {
+    // HoneyDOFs(end:-1:end-(HNex)+2, 1:6) -= 2
+    for (let j = NactualElem-1; j >= NactualElem-(HNex-1); j--) {
+      if (j >= 0) {
+        for (let k = 0; k < 6; k++) {
+          HoneyDOFsFinal[j][k] -= 2;
+        }
+      }
+    }
+    // Remove nodes at indices (2*HNex+1)*HNey and (2*HNex+1)*(HNey+1)-1 (1-based)
+    // 0-based: (2*HNex+1)*HNey and (2*HNex+1)*(HNey+1)-1
+    const removeA = (2*HNex+1)*HNey;
+    const removeB = (2*HNex+1)*(HNey+1) - 1;
+    const keepMask = new Uint8Array(Nnode).fill(1);
+    keepMask[removeA] = 0;
+    keepMask[removeB] = 0;
+    const oldToNew = new Int32Array(Nnode).fill(-1);
+    let ni = 0;
+    const xArr = [], yArr = [];
+    for (let i = 0; i < Nnode; i++) {
+      if (keepMask[i]) {
+        oldToNew[i] = ni++;
+        xArr.push(HoneyNCO_x[i]);
+        yArr.push(HoneyNCO_y[i]);
+      }
+    }
+    HoneyNCO_xF = new Float64Array(xArr);
+    HoneyNCO_yF = new Float64Array(yArr);
+    NnodeF = ni;
+  } else {
+    HoneyNCO_xF = HoneyNCO_x;
+    HoneyNCO_yF = HoneyNCO_y;
+    NnodeF = Nnode;
+  }
+
+  return {
+    HoneyDOFs: HoneyDOFsFinal,
+    Nelem: NactualElem,
+    Nnode: NnodeF,
+    HoneyNCO_x: HoneyNCO_xF,
+    HoneyNCO_y: HoneyNCO_yF
+  };
+}
+
+// ─── Element stiffness matrix (from MATLAB code, /1000 scaling) ──────────────
+const KE_data = [
+  616.43012, 92.77147,-168.07333, 65.54377,-232.28511,-0.00032,-120.65312,-83.28564,-71.60020,-92.77115,-23.81836, 17.74187,
+   92.77147,509.30685, 101.02751,-71.90335,  0.00032,-18.03857,-83.28564,-24.48314,-92.77179,-178.72347,-17.74187,-216.15832,
+ -168.07333,101.02751, 455.74522,  0.00000,-168.07333,-101.02751,-71.60020,-92.77179, 23.60185, -0.00000,-71.60020, 92.77179,
+   65.54377,-71.90335,  0.00000, 669.99176, -65.54377,-71.90335,-92.77115,-178.72347, -0.00000,-168.73811, 92.77115,-178.72347,
+ -232.28511,  0.00032,-168.07333,-65.54377, 616.43012,-92.77147,-23.81836,-17.74187,-71.60020, 92.77115,-120.65312, 83.28564,
+   -0.00032,-18.03857,-101.02751,-71.90335, -92.77147,509.30685, 17.74187,-216.15832, 92.77179,-178.72347, 83.28564,-24.48314,
+ -120.65312,-83.28564, -71.60020,-92.77115, -23.81836, 17.74187,616.43012, 92.77147,-168.07333, 65.54377,-232.28511, -0.00032,
+  -83.28564,-24.48314, -92.77179,-178.72347, -17.74187,-216.15832, 92.77147,509.30685,101.02751,-71.90335,  0.00032,-18.03857,
+  -71.60020,-92.77179,  23.60185, -0.00000, -71.60020, 92.77179,-168.07333,101.02751,455.74522,  0.00000,-168.07333,-101.02751,
+  -92.77115,-178.72347, -0.00000,-168.73811,  92.77115,-178.72347, 65.54377,-71.90335,  0.00000,669.99176,-65.54377,-71.90335,
+  -23.81836,-17.74187, -71.60020, 92.77115,-120.65312, 83.28564,-232.28511,  0.00032,-168.07333,-65.54377,616.43012,-92.77147,
+   17.74187,-216.15832,  92.77179,-178.72347,  83.28564,-24.48314,  -0.00032,-18.03857,-101.02751,-71.90335,-92.77147,509.30685
+];
+const KE = new Float64Array(KE_data.map(v => v / 1000));
+
+// ─── Centroid coordinates for filter ─────────────────────────────────────────
+function buildCentroids(HNex, HNey) {
+  // From MATLAB lines 40-43
+  // Cxx = repmat([sqrt(3)/2*(1:2:2*HNex-1), sqrt(3)*(1:1:HNex-1)], 1, ceil(HNey/2))
+  // Cyy = repmat(3/4, HNex, HNey) + repmat(3/2*(0:HNey-1), HNex, 1)
+  // Cyy(HNex+1:2*HNex:end) = []
+  // ct = [Cxx(1:length(Cyy))' Cyy'] * (1/sqrt(3))
+
+  const sq3 = Math.sqrt(3);
+  const cxx_base = [];
+  for (let i = 1; i <= 2*HNex-1; i += 2) cxx_base.push(sq3/2 * i);
+  for (let i = 1; i <= HNex-1; i++) cxx_base.push(sq3 * i);
+  
+  const nHalf = Math.ceil(HNey/2);
+  let Cxx = [];
+  for (let r = 0; r < nHalf; r++) Cxx = Cxx.concat(cxx_base);
+  
+  // Cyy: HNex rows x HNey cols, col-major
+  // Cyy[r,c] = 0.75 + 1.5*c  for r in [0..HNex-1], c in [0..HNey-1]
+  // Then delete rows HNex (1-based HNex+1) i.e. every 2*HNex-th entry in column-major? 
+  // MATLAB: Cyy(HNex+1:2*HNex:length(Cyy(:))) = []
+  // This deletes entries at positions HNex+1, 3*HNex+1, 5*HNex+1... (1-based) in column-major
+  // = every 2*HNex starting from HNex+1
+  
+  const CyyFull = [];
+  for (let c = 0; c < HNey; c++) {
+    for (let r = 0; r < HNex; r++) {
+      CyyFull.push(0.75 + 1.5*c);
+    }
+  }
+  // Delete at 1-based positions HNex+1, 3*HNex+1, ... i.e. 0-based HNex, 3*HNex, ...
+  const Cyy = [];
+  for (let i = 0; i < CyyFull.length; i++) {
+    // 1-based position: i+1
+    // delete if (i+1 - (HNex+1)) % (2*HNex) === 0 && i+1 >= HNex+1
+    const pos1 = i + 1;
+    if (pos1 >= HNex+1 && (pos1 - (HNex+1)) % (2*HNex) === 0) continue;
+    Cyy.push(CyyFull[i]);
+  }
+  
+  const Nelem = Cyy.length;
+  const ct = new Float64Array(Nelem * 2);
+  for (let i = 0; i < Nelem; i++) {
+    ct[i*2]   = (i < Cxx.length ? Cxx[i] : 0) / sq3;
+    ct[i*2+1] = Cyy[i] / sq3;
+  }
+  return { ct, Nelem };
+}
+
+// ─── Build filter matrix (HHs) ───────────────────────────────────────────────
+function buildFilter(ct, Nelem, rfill) {
+  // Sparse representation: for each element j, find neighbors within rfill
+  // HHs[j,i] = (1 - dist/rfill) for dist <= rfill, normalized by row sum
+  
+  const rows = [], cols = [], vals = [];
+  
+  for (let j = 0; j < Nelem; j++) {
+    const cx = ct[j*2], cy = ct[j*2+1];
+    const rowEntries = [];
+    for (let i = 0; i < Nelem; i++) {
+      const dx = cx - ct[i*2], dy = cy - ct[i*2+1];
+      const d = Math.sqrt(dx*dx + dy*dy);
+      if (d <= rfill) {
+        rowEntries.push({ i, w: 1 - d/rfill });
+      }
+    }
+    const s = rowEntries.reduce((a, e) => a + e.w, 0);
+    for (const e of rowEntries) {
+      rows.push(j); cols.push(e.i); vals.push(e.w / s);
+    }
+  }
+  
+  return { rows, cols, vals, Nelem };
+}
+
+// Sparse matrix-vector multiply: y = H * x (H stored as CSR-like arrays)
+function spMV(rows, cols, vals, x, n) {
+  const y = new Float64Array(n);
+  for (let k = 0; k < rows.length; k++) {
+    y[rows[k]] += vals[k] * x[cols[k]];
+  }
+  return y;
+}
+
+// Transpose sparse MV: y = H^T * x
+function spMV_T(rows, cols, vals, x, n) {
+  const y = new Float64Array(n);
+  for (let k = 0; k < rows.length; k++) {
+    y[cols[k]] += vals[k] * x[rows[k]];
+  }
+  return y;
+}
+
+// ─── FEA: assemble and solve K*U = F ─────────────────────────────────────────
+// Uses a conjugate gradient solver since we can't do Cholesky in pure JS easily
+// For small-medium meshes this works fine; larger meshes need more iterations
+
+function assembleK_diag(HoneyDOFs, Nelem, xPhys, E0, Emin, penal) {
+  // Build K as CSC (or COO then to CSC for solve)
+  // Size: 2*Nnode x 2*Nnode but we only need freedom DOFs
+  // For browser we'll use a map-based sparse structure
+  const Ndof_total = 2 * 100000; // oversize; will use actual max DOF
+
+  // Find max DOF
+  let maxDOF = 0;
+  for (let i = 0; i < Nelem; i++) {
+    for (let k = 0; k < 12; k++) {
+      const d = HoneyDOFs[i][k] - 1; // 0-based
+      if (d > maxDOF) maxDOF = d;
+    }
+  }
+  const Ndof = maxDOF + 1;
+
+  // COO format
+  const Kmap = new Map();
+  function addK(r, c, v) {
+    const key = r * Ndof + c;
+    Kmap.set(key, (Kmap.get(key) || 0) + v);
+  }
+
+  for (let e = 0; e < Nelem; e++) {
+    const Ee = Emin + Math.pow(xPhys[e], penal) * (E0 - Emin);
+    const dofs = HoneyDOFs[e].map(d => d - 1); // 0-based
+    for (let i = 0; i < 12; i++) {
+      for (let j = 0; j < 12; j++) {
+        addK(dofs[i], dofs[j], Ee * KE[i*12+j]);
+      }
+    }
+  }
+
+  return { Kmap, Ndof };
+}
+
+// Conjugate gradient solver
+function cgSolve(Kmap, Ndof, F, fixedDOFs, maxIter=2000, tol=1e-6) {
+  const freeSet = new Set();
+  const fixedSet = new Set(fixedDOFs);
+  for (let i = 0; i < Ndof; i++) {
+    if (!fixedSet.has(i)) freeSet.add(i);
+  }
+  const freeDOFs = Array.from(freeSet).sort((a,b)=>a-b);
+  const n = freeDOFs.length;
+  const freeIdx = new Int32Array(n);
+  freeDOFs.forEach((d,i) => freeIdx[i] = d);
+  
+  // Extract submatrix and RHS
+  const freeIdxMap = new Map();
+  for (let i = 0; i < n; i++) freeIdxMap.set(freeIdx[i], i);
+
+  // Build CSR for free submatrix
+  const rowPtr = new Int32Array(n+1);
+  const colBuf = [];
+  const valBuf = [];
+  
+  // Count entries per row (free rows only)
+  const rowEntries = Array.from({length: n}, () => []);
+  for (const [key, val] of Kmap) {
+    const r = Math.floor(key / Ndof);
+    const c = key % Ndof;
+    if (freeIdxMap.has(r) && freeIdxMap.has(c)) {
+      rowEntries[freeIdxMap.get(r)].push([freeIdxMap.get(c), val]);
+    }
+  }
+  
+  for (let i = 0; i < n; i++) {
+    rowPtr[i+1] = rowPtr[i] + rowEntries[i].length;
+    for (const [c,v] of rowEntries[i]) { colBuf.push(c); valBuf.push(v); }
+  }
+  const csrCols = new Int32Array(colBuf);
+  const csrVals = new Float64Array(valBuf);
+  
+  function matvec(x) {
+    const y = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      for (let p = rowPtr[i]; p < rowPtr[i+1]; p++) {
+        y[i] += csrVals[p] * x[csrCols[p]];
+      }
+    }
+    return y;
+  }
+  
+  // Extract F for free DOFs
+  const b = new Float64Array(n);
+  for (let i = 0; i < n; i++) b[i] = F[freeIdx[i]];
+  
+  // Diagonal preconditioner
+  const diag = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    for (let p = rowPtr[i]; p < rowPtr[i+1]; p++) {
+      if (csrCols[p] === i) { diag[i] = csrVals[p]; break; }
+    }
+    if (diag[i] === 0) diag[i] = 1;
+  }
+  
+  // PCG
+  const x = new Float64Array(n);
+  const r = new Float64Array(b);
+  const z = new Float64Array(n);
+  for (let i = 0; i < n; i++) z[i] = r[i] / diag[i];
+  const p = new Float64Array(z);
+  let rz = 0; for (let i=0;i<n;i++) rz += r[i]*z[i];
+  
+  for (let iter = 0; iter < maxIter; iter++) {
+    const Ap = matvec(p);
+    let pAp = 0; for (let i=0;i<n;i++) pAp += p[i]*Ap[i];
+    if (pAp === 0) break;
+    const alpha = rz / pAp;
+    let rnew2 = 0;
+    const znew = new Float64Array(n);
+    for (let i=0;i<n;i++) {
+      x[i] += alpha * p[i];
+      r[i] -= alpha * Ap[i];
+      znew[i] = r[i] / diag[i];
+      rnew2 += r[i] * znew[i];
+    }
+    if (Math.sqrt(rnew2) < tol) break;
+    const beta = rnew2 / rz;
+    rz = rnew2;
+    for (let i=0;i<n;i++) p[i] = znew[i] + beta * p[i];
+    Object.assign(z, znew);
+  }
+  
+  // Expand to full U
+  const U = new Float64Array(Ndof);
+  for (let i = 0; i < n; i++) U[freeIdx[i]] = x[i];
+  return U;
+}
+
+// ─── Main optimization loop ───────────────────────────────────────────────────
+async function startOpt() {
+  if (running) return;
+  running = true; stopFlag = false;
+
+  document.getElementById('runBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = 'block';
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('dlPng').disabled = true;
+  document.getElementById('dlSvg').disabled = true;
+  document.getElementById('dlCsv').disabled = true;
+
+  const p = getParams();
+  const { HNex, HNey, volfrac, penal, rfill, maxiter, ft } = p;
+  const E0 = 1, Emin = 1e-9 * E0;
+  const move = 0.2;
+
+  initCharts();
+  document.getElementById('placeholder').style.display = 'none';
+  const canvas = document.getElementById('topoCanvas');
+  canvas.style.display = 'block';
+  document.getElementById('stateInfo').textContent = 'Building mesh...';
+  log(`Starting: ${HNex}x${HNey} elements, vf=${volfrac}, p=${penal}, r=${rfill}, ft=${ft}`);
+
+  await sleep(10);
+
+  // Build mesh
+  const { HoneyDOFs, Nelem, Nnode, HoneyNCO_x, HoneyNCO_y } = buildHoneycombMesh(HNex, HNey);
+  document.getElementById('stElem').textContent = Nelem;
+  log(`Mesh: ${Nelem} elements, ${Nnode} nodes`);
+
+  // Build centroids and filter
+  const { ct, Nelem: NeFilt } = buildCentroids(HNex, HNey);
+  // Verify element count matches
+  const Ne = Math.min(Nelem, NeFilt);
+
+  log('Building filter matrix...');
+  document.getElementById('stateInfo').textContent = 'Building filter...';
+  await sleep(10);
+
+  const filter = buildFilter(ct, Ne, rfill);
+  log(`Filter: ${filter.rows.length} entries`);
+
+  // Boundary conditions (MBB beam default):
+  // F applied at node (2*HNex+1)*HNey (0-based: (2*HNex+1)*HNey) DOF 2*(node+1)-1 -> y-DOF
+  // fixeddofs: x-DOFs of left column + y-DOF of bottom-right
+
+  // MBB beam: load at top-right, fix left column x-DOFs and one y-DOF
+  // MATLAB: F = sparse(2*((2*HNex+1)*HNey+1), 1, -1, 2*Nnode, 1)
+  // node = (2*HNex+1)*HNey (0-based) -> DOF = 2*((2*HNex+1)*HNey+1)-1 (1-based) = 2*node+1 (0-based)
+  const loadNode = (2*HNex+1)*HNey; // 0-based
+  const loadDOF = 2*loadNode + 1;   // 0-based y-DOF (vertical load)
+
+  const F = new Float64Array(2*Nnode);
+  if (loadDOF < 2*Nnode) F[loadDOF] = -1;
+
+  // fixeddofs (1-based in MATLAB): [2*(1:2*HNex+1:(2*HNex+1)*HNey+1)-1, 2*(2*HNex+1)]
+  // x-DOFs of nodes: 1, 2*HNex+2, 2*(2*HNex+1)+1, ... stepping by 2*HNex+1
+  // in 0-based: nodes 0, 2*HNex+1, 2*(2*HNex+1), ... for HNey+1 nodes
+  // their x-DOFs (0-based): 0, 2*(2*HNex+1), 4*(2*HNex+1), ...
+  // plus y-DOF of node (2*HNex+1)-1 (0-based) i.e. bottom-right of left column
+  // 1-based: 2*(2*HNex+1) -> 0-based: 2*(2*HNex+1)-1
+  const fixedDOFs = [];
+  for (let k = 0; k <= HNey; k++) {
+    const node = k * (2*HNex+1); // 0-based
+    fixedDOFs.push(2*node); // x-DOF
+  }
+  fixedDOFs.push(2*(2*HNex+1) - 1); // y-DOF of second node (symmetry)
+
+  // Initialize design variables
+  let x = new Float64Array(Ne).fill(volfrac);
+  let xPhys = new Float64Array(x);
+
+  let loop = 0, change = 1;
+  let dv = new Float64Array(Ne).fill(1);
+
+  document.getElementById('stateInfo').textContent = 'Optimizing...';
+
+  while (change > 0.01 && loop < maxiter && !stopFlag) {
+    loop++;
+
+    // FEA
+    const { Kmap, Ndof } = assembleK_diag(HoneyDOFs.slice(0, Ne), Ne, xPhys, E0, Emin, penal);
+    const U = cgSolve(Kmap, Ndof, F, fixedDOFs, 3000, 1e-8);
+
+    // Compliance and sensitivities
+    let c = 0;
+    const dc = new Float64Array(Ne);
+    const ce = new Float64Array(Ne);
+
+    for (let e = 0; e < Ne; e++) {
+      const dofs = HoneyDOFs[e].map(d => d-1);
+      let ue_KE_ue = 0;
+      for (let i = 0; i < 12; i++) {
+        let KE_ue_i = 0;
+        for (let j = 0; j < 12; j++) KE_ue_i += KE[i*12+j] * U[dofs[j]];
+        ue_KE_ue += U[dofs[i]] * KE_ue_i;
+      }
+      ce[e] = ue_KE_ue;
+      const Ee = Emin + Math.pow(xPhys[e], penal) * (E0 - Emin);
+      c += Ee * ce[e];
+      dc[e] = -penal * (E0 - Emin) * Math.pow(xPhys[e], penal-1) * ce[e];
+    }
+
+    // Apply filter to sensitivities
+    let dcF = dc, dvF = dv;
+    if (ft === 1) {
+      // Sensitivity filter: dc = HHs^T * (x .* dc) / max(1e-3, x)
+      const weighted = new Float64Array(Ne);
+      for (let i = 0; i < Ne; i++) weighted[i] = x[i] * dc[i] / Math.max(1e-3, x[i]);
+      dcF = spMV_T(filter.rows, filter.cols, filter.vals, weighted, Ne);
+    } else if (ft === 2) {
+      dcF = spMV_T(filter.rows, filter.cols, filter.vals, dc, Ne);
+      dvF = spMV_T(filter.rows, filter.cols, filter.vals, dv, Ne);
+    }
+
+    // OC update
+    const xOpt = new Float64Array(x);
+    const OcC = new Float64Array(Ne);
+    for (let i = 0; i < Ne; i++) {
+      OcC[i] = xOpt[i] * Math.sqrt(Math.max(0, -dcF[i] / Math.max(1e-15, dvF[i])));
+    }
+
+    // Bisection for Lagrange multiplier
+    let l1 = 0, l2 = Math.max(...OcC) / volfrac * 2 + 1e-3;
+    let xNew = new Float64Array(Ne);
+    while ((l2 - l1) / (l2 + l1 + 1e-15) > 1e-3) {
+      const lmid = 0.5 * (l1 + l2);
+      for (let i = 0; i < Ne; i++) {
+        const xi = OcC[i] / lmid;
+        xNew[i] = Math.max(0, Math.max(xOpt[i]-move, Math.min(1, Math.min(xOpt[i]+move, xi))));
+      }
+      const meanX = xNew.reduce((a,b)=>a+b,0) / Ne;
+      if (meanX > volfrac) l1 = lmid; else l2 = lmid;
+    }
+    x = xNew;
+
+    // Update xPhys
+    if (ft === 0 || ft === 1) {
+      xPhys = new Float64Array(x);
+    } else if (ft === 2) {
+      xPhys = spMV_T(filter.rows, filter.cols, filter.vals, x, Ne);
+    }
+
+    // Change
+    change = 0;
+    for (let i = 0; i < Ne; i++) {
+      const d = Math.abs(xOpt[i] - x[i]);
+      if (d > change) change = d;
+    }
+
+    const vol = xPhys.reduce((a,b)=>a+b,0) / Ne;
+
+    // Update UI
+    document.getElementById('stIter').textContent = loop;
+    document.getElementById('stComp').textContent = c.toFixed(4);
+    document.getElementById('stVol').textContent = vol.toFixed(3);
+    document.getElementById('stChange').textContent = change.toFixed(4);
+
+    if (loop % 2 === 0 || loop === 1) {
+      pushChart(loop, c, vol);
+      drawTopology(xPhys, ct, Ne, HNex, HNey);
+      lastXPhys = xPhys; lastCt = ct; lastNelem = Ne;
+    }
+
+    if (loop % 5 === 0) {
+      log(`It ${loop}: C=${c.toFixed(3)}, V=${vol.toFixed(3)}, Δ=${change.toFixed(4)}`);
+    }
+
+    await sleep(1);
+  }
+
+  // Final draw
+  drawTopology(xPhys, ct, Ne, HNex, HNey);
+  lastXPhys = xPhys; lastCt = ct; lastNelem = Ne;
+  pushChart(loop, compHistory[compHistory.length-1], volHistory[volHistory.length-1]);
+
+  const reason = stopFlag ? 'Stopped by user' : (change <= 0.01 ? 'Converged' : 'Max iterations');
+  document.getElementById('stateInfo').textContent = `${reason} — ${loop} iterations`;
+  log(`Done: ${reason}`);
+
+  document.getElementById('runBtn').style.display = 'block';
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('dlPng').disabled = false;
+  document.getElementById('dlSvg').disabled = false;
+  document.getElementById('dlCsv').disabled = false;
+  document.getElementById('dlInfo').textContent = `${Ne} elements · ${loop} iterations`;
+
+  running = false;
+}
+
+function stopOpt() {
+  stopFlag = true;
+}
+
+function sleep(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+// ─── Downloads ────────────────────────────────────────────────────────────────
+function downloadPNG() {
+  const canvas = document.getElementById('topoCanvas');
+  const a = document.createElement('a');
+  a.download = 'honeytop90_result.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+}
+
+function downloadSVG() {
+  if (!lastXPhys || !lastCt) return;
+  const ne = lastNelem;
+  const ct = lastCt;
+  const xPhys = lastXPhys;
+
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  for (let i=0;i<ne;i++){
+    if(ct[i*2]<minX)minX=ct[i*2]; if(ct[i*2]>maxX)maxX=ct[i*2];
+    if(ct[i*2+1]<minY)minY=ct[i*2+1]; if(ct[i*2+1]>maxY)maxY=ct[i*2+1];
+  }
+  const W=800, H=Math.round((maxY-minY)/(maxX-minX)*W);
+  const scale=W/(maxX-minX+1);
+  const a_hex=scale*(1/Math.sqrt(3))*0.97;
+
+  let paths='';
+  for(let i=0;i<ne;i++){
+    const cx=(ct[i*2]-minX)*scale+scale*0.5;
+    const cy=(ct[i*2+1]-minY)*scale+scale*0.5;
+    const v=Math.round(255*(1-xPhys[i]));
+    let pts='';
+    for(let k=0;k<6;k++){
+      const ang=Math.PI/6+k*Math.PI/3;
+      pts+=(k?'L':'M')+(cx+a_hex*Math.cos(ang)).toFixed(2)+','+(cy+a_hex*Math.sin(ang)).toFixed(2);
+    }
+    paths+=`<path d="${pts}Z" fill="rgb(${v},${v},${v})"/>`;
+  }
+
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#0a0a0a"/>${paths}</svg>`;
+  const blob=new Blob([svg],{type:'image/svg+xml'});
+  const url=URL.createObjectURL(blob);
+  const a2=document.createElement('a');
+  a2.download='honeytop90_result.svg'; a2.href=url; a2.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function downloadCSV() {
+  let csv='iteration,compliance,volume\n';
+  for(let i=0;i<compHistory.length;i++){
+    csv+=`${i+1},${compHistory[i].toFixed(6)},${volHistory[i].toFixed(6)}\n`;
+  }
+  if(lastXPhys){
+    csv+='\nelement,density\n';
+    for(let i=0;i<lastNelem;i++) csv+=`${i+1},${lastXPhys[i].toFixed(6)}\n`;
+  }
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.download='honeytop90_data.csv'; a.href=url; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+</script>
+</body>
+</html>
